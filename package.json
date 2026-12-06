@@ -1,0 +1,26 @@
+{
+  "name": "lib",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./log": {
+      "types": "./log/index.d.ts",
+      "default": "./log/index.js"
+    },
+    "./log/browser": {
+      "types": "./log/browser.d.ts",
+      "default": "./log/browser.js"
+    },
+    "./log/node": {
+      "types": "./log/node.d.ts",
+      "default": "./log/node.js"
+    }
+  },
+  "scripts": {
+    "smoke": "node scripts/smoke.mjs",
+    "unit": "node scripts/unit-check.mjs",
+    "promote-check": "node scripts/promote-check.mjs",
+    "build": "npm run smoke"
+  }
+}
