@@ -1,6 +1,6 @@
 {
   "name": "lib",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "exports": {
@@ -15,6 +15,14 @@
     "./log/node": {
       "types": "./log/node.d.ts",
       "default": "./log/node.js"
+    },
+    "./panel": {
+      "types": "./panel/index.d.ts",
+      "default": "./panel/index.js"
+    },
+    "./panel/badge": {
+      "types": "./panel/badge.d.ts",
+      "default": "./panel/badge.js"
     }
   },
   "scripts": {
