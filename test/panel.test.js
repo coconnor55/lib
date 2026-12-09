@@ -74,30 +74,33 @@ function start() {
   return { panel, socket, log };
 }
 
-test("hello and snapshot match the protocol", () => {
-  const { socket } = start();
+test("hello on open; first sync sends snapshot", () => {
+  const { panel, socket } = start();
   assert.equal(socket.url, DEFAULT_PANEL_URL);
   socket.serverOpen();
-  assert.deepEqual(socket.sent[0], {
-    t: "hello",
-    project: "panel-test",
-    title: "Tests",
-    controls,
-  });
-  assert.deepEqual(socket.sent[1], { t: "snapshot", values: {}, enabled: {} });
-});
-
-test("sync sends only differences", () => {
-  const { panel, socket } = start();
-  socket.serverOpen();
+  assert.deepEqual(socket.sent, [
+    {
+      t: "hello",
+      project: "panel-test",
+      title: "Tests",
+      controls,
+    },
+  ]);
   socket.sent = [];
   panel.sync({ values: { level: 0.5, note: "ok" }, enabled: { level: true, note: true } });
   assert.deepEqual(socket.sent, [
-    { t: "value", id: "level", v: 0.5 },
-    { t: "value", id: "note", v: "ok" },
-    { t: "enabled", id: "level", on: true },
-    { t: "enabled", id: "note", on: true },
+    {
+      t: "snapshot",
+      values: { level: 0.5, note: "ok" },
+      enabled: { level: true, note: true },
+    },
   ]);
+});
+
+test("sync after snapshot sends only differences", () => {
+  const { panel, socket } = start();
+  socket.serverOpen();
+  panel.sync({ values: { level: 0.5, note: "ok" }, enabled: { level: true, note: true } });
   socket.sent = [];
   panel.sync({ values: { level: 0.5, note: "ok" }, enabled: { level: true, note: false } });
   assert.deepEqual(socket.sent, [{ t: "enabled", id: "note", on: false }]);
@@ -106,6 +109,7 @@ test("sync sends only differences", () => {
 test("an incoming value is not echoed", () => {
   const { panel, socket } = start();
   socket.serverOpen();
+  panel.sync({ values: { level: 0 }, enabled: {} });
   const seen = [];
   panel.onValue((id, v) => seen.push([id, v]));
   socket.serverText({ t: "value", id: "level", v: 0.25 });
@@ -175,6 +179,7 @@ test("readout text is cut at a character boundary", () => {
 
   const { panel, socket } = start();
   socket.serverOpen();
+  panel.sync({ values: { note: "x" }, enabled: {} });
   socket.sent = [];
   panel.sync({ values: { note: long }, enabled: {} });
   const sent = socket.sent.find((message) => message.id === "note");

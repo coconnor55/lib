@@ -19,6 +19,24 @@ export function connectPanel(options) {
   /** @type {Record<string, boolean>} */
   let knownEnabled = {};
   let openedOnce = false;
+  /** False until this socket has sent a full snapshot after its latest `hello`. */
+  let snapshotSent = false;
+  /** True after this page lost the active seat; used to re-hello when the bridge says absent. */
+  let wasTaken = false;
+
+  function sendHelloAndSnapshotIfReady() {
+    snapshotSent = false;
+    send({
+      t: "hello",
+      project: options.project,
+      title: options.title,
+      controls: options.controls,
+    });
+    if (Object.keys(knownValues).length > 0 || Object.keys(knownEnabled).length > 0) {
+      send({ t: "snapshot", values: knownValues, enabled: knownEnabled });
+      snapshotSent = true;
+    }
+  }
 
   /** @type {((id: string, v: import("./index.d.ts").PanelValue) => void) | null} */
   let onValueFn = null;
@@ -72,6 +90,14 @@ export function connectPanel(options) {
     if (!message || typeof message !== "object" || typeof message.t !== "string") return;
 
     if (message.t === "panel" && typeof message.state === "string") {
+      if (message.state === "taken") {
+        wasTaken = true;
+      } else if (message.state === "absent" && wasTaken && socket && socket.readyState === 1) {
+        wasTaken = false;
+        sendHelloAndSnapshotIfReady();
+      } else if (message.state === "responding") {
+        wasTaken = false;
+      }
       emitState(message.state);
       return;
     }
@@ -141,13 +167,9 @@ export function connectPanel(options) {
     socket = new WS(url);
     socket.addEventListener("open", () => {
       openedOnce = true;
-      send({
-        t: "hello",
-        project: options.project,
-        title: options.title,
-        controls: options.controls,
-      });
-      send({ t: "snapshot", values: knownValues, enabled: knownEnabled });
+      wasTaken = false;
+      // Every hello starts a new bridge session; finishLive waits for a snapshot.
+      sendHelloAndSnapshotIfReady();
     });
     socket.addEventListener("message", (event) => {
       const data = event.data;
@@ -160,6 +182,7 @@ export function connectPanel(options) {
     });
     socket.addEventListener("close", (event) => {
       socket = null;
+      wasTaken = false;
       emitState("disconnected");
       if (event.code === 1008) {
         emitError({ code: "origin", message: event.reason || "origin" });
@@ -179,20 +202,28 @@ export function connectPanel(options) {
           nextValues[id] = truncateReadout(value);
         }
       }
+      const nextEnabled = { ...snapshot.enabled };
       if (openedOnce && socket && socket.readyState === 1) {
-        for (const [id, value] of Object.entries(nextValues)) {
-          if (!sameValue(knownValues[id], value)) {
-            send({ t: "value", id, v: value });
+        if (!snapshotSent) {
+          // First sync after hello — full snapshot so the pad does not stay on type defaults
+          // (drivers → time, sliders → min) while the HUD already has real values.
+          send({ t: "snapshot", values: nextValues, enabled: nextEnabled });
+          snapshotSent = true;
+        } else {
+          for (const [id, value] of Object.entries(nextValues)) {
+            if (!sameValue(knownValues[id], value)) {
+              send({ t: "value", id, v: value });
+            }
           }
-        }
-        for (const [id, on] of Object.entries(snapshot.enabled)) {
-          if (knownEnabled[id] !== on) {
-            send({ t: "enabled", id, on });
+          for (const [id, on] of Object.entries(nextEnabled)) {
+            if (knownEnabled[id] !== on) {
+              send({ t: "enabled", id, on });
+            }
           }
         }
       }
       knownValues = nextValues;
-      knownEnabled = { ...snapshot.enabled };
+      knownEnabled = nextEnabled;
     },
     onValue(fn) {
       onValueFn = fn;

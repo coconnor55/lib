@@ -127,10 +127,12 @@ export interface PanelHandle {
 }
 
 /**
- * Opens a WebSocket to the bridge, sends `hello` and a full `snapshot` on open,
- * reconnects every 2 s while closed, and never echoes an incoming value back.
- * Readout strings are cut at a UTF-8 character boundary so the result, including
- * a trailing `…` when truncated, is 120 bytes or less; shorter text is unchanged.
- * Errors go through `logger` and `onError`.
+ * Opens a WebSocket to the bridge and sends `hello` on open. The first `sync`
+ * (or a reconnect when values are already known) sends the full `snapshot`.
+ * Later `sync` calls send only changes. Reconnects every 2 s while closed, and
+ * never echoes an incoming value back. Readout strings are cut at a UTF-8
+ * character boundary so the result, including a trailing `…` when truncated, is
+ * 120 bytes or less; shorter text is unchanged. Errors go through `logger` and
+ * `onError`.
  */
 export function connectPanel(options: ConnectPanelOptions): PanelHandle;

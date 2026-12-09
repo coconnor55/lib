@@ -7,7 +7,7 @@ Shared code for fleet projects. The first module is `lib/log`, a JSON-line logge
 Install a tagged release as a git dependency:
 
 ```sh
-npm i github:coconnor55/lib#v0.1.1
+npm i github:coconnor55/lib#v0.1.2
 ```
 
 Pin a tag. Tags never move, so your project changes only when you install a newer tag.
@@ -110,7 +110,7 @@ Browser client for the panel bridge at `ws://127.0.0.1:47800`. No dependencies.
 | `lib/panel` | `connectPanel`, `DEFAULT_PANEL_URL` |
 | `lib/panel/badge` | `mountPanelBadge` |
 
-`connectPanel` sends `hello` and a `snapshot`, reconnects every 2 seconds, and `sync` sends only changes. An incoming value is stored before `onValue`, so it is not echoed. A socket close with code 1008 calls `onError` with `{ code: "origin" }`. `mountPanelBadge` draws a `BT-CP` capsule with inline styles.
+`connectPanel` sends `hello` on open. The first `sync` (or a reconnect with known values) sends the full `snapshot`; later `sync` calls send only changes. An incoming value is stored before `onValue`, so it is not echoed. A socket close with code 1008 calls `onError` with `{ code: "origin" }`. `mountPanelBadge` draws a `BT-CP` capsule with inline styles.
 
 ## Version
 
