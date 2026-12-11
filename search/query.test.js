@@ -1,0 +1,112 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { query } from "./query.js";
+
+const fixtureIndex = {
+  libraryVersion: "0.1.0",
+  records: [
+    {
+      id: "e1",
+      kind: "entity",
+      group: "primary",
+      path: "series/bible/people/walker-jim.md",
+      title: "Jim Walker",
+      text: "Consultation; Allen's agent for letter of marque",
+      order: 0,
+      rank: 1,
+    },
+    {
+      id: "pass-ch10",
+      kind: "passage",
+      group: "primary",
+      path: "book1/manuscript/story.epub",
+      title: "Christmas in Galveston",
+      text: "delivered the letter of marque and the 1824 flag",
+      order: 50,
+    },
+    {
+      id: "en1",
+      kind: "endnote",
+      group: "primary",
+      path: "book1/manuscript/story.epub",
+      title: "Endnotes",
+      text: "has Jim receive papers on November 30",
+      order: 200,
+    },
+    {
+      id: "kick",
+      kind: "passage",
+      group: "kickstarter",
+      path: "book1/kickstarter/x.md",
+      title: "KS",
+      text: "Jim Walker letter of marque",
+      order: 0,
+    },
+  ],
+};
+
+test("endnote ranks before chapter passage when no entity in result set", () => {
+  const index = {
+    libraryVersion: "0.1.0",
+    records: [
+      {
+        id: "pass-ch10",
+        kind: "passage",
+        group: "primary",
+        path: "book1/manuscript/story.epub",
+        title: "Chapter Six",
+        text: "Jim Walker and the letter of marque",
+        order: 50,
+      },
+      {
+        id: "en1",
+        kind: "endnote",
+        group: "primary",
+        path: "book1/manuscript/story.epub",
+        title: "Endnotes",
+        text: "Jim Walker letter of marque note",
+        order: 200,
+      },
+    ],
+  };
+  const result = query(index, ["Jim", "Walker", "marque"]);
+  assert.equal(result.hits[0].kind, "endnote");
+  assert.equal(result.hits[1].kind, "passage");
+});
+
+test("entity ranks before endnote and passage", () => {
+  const result = query(fixtureIndex, ["marque"]);
+  assert.equal(result.hits[0].kind, "entity");
+  const kinds = result.hits.map((h) => h.kind);
+  assert.ok(kinds.indexOf("endnote") < kinds.indexOf("passage"));
+});
+
+test("primary excludes kickstarter by default", () => {
+  const result = query(fixtureIndex, ["Jim", "Walker", "marque"]);
+  assert.ok(!result.hits.some((h) => h.group === "kickstarter"));
+  const withKs = query(fixtureIndex, ["Jim", "Walker", "marque"], {
+    include: { kickstarter: true },
+  });
+  assert.ok(withKs.hits.some((h) => h.group === "kickstarter"));
+});
+
+test("pagination returns twenty per page", () => {
+  const records = [];
+  for (let i = 0; i < 25; i++) {
+    records.push({
+      id: `p${i}`,
+      kind: "passage",
+      group: "primary",
+      path: "book1/manuscript/story.epub",
+      title: `Ch ${i}`,
+      text: "marque token",
+      order: i,
+    });
+  }
+  const page1 = query({ records }, ["marque"], { page: 1, pageSize: 20 });
+  assert.equal(page1.hits.length, 20);
+  assert.equal(page1.hasMore, true);
+  const page2 = query({ records }, ["marque"], { page: 2, pageSize: 20 });
+  assert.equal(page2.hits.length, 5);
+  assert.equal(page2.hasMore, false);
+});

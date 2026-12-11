@@ -18,4 +18,8 @@ function run(label, cmd, args) {
 }
 
 run("smoke", "npm", ["run", "smoke"]);
+run("search-query", "node", ["--test", "search/query.test.js"]);
+run("search-update", "node", ["--test", "search/update.test.js"]);
+run("search-paths", "node", ["--test", "search/paths.test.js"]);
+run("search-integration", "node", ["--test", "search/extract.integration.test.js"]);
 console.log("unit-check: OK");
