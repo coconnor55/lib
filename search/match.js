@@ -62,3 +62,52 @@ export function parseQueryTerms(query) {
     .split(/\s+/)
     .filter(Boolean);
 }
+
+/**
+ * @param {string} text
+ * @param {string} term
+ */
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Higher scores sort earlier within the same hit kind.
+ *
+ * @param {{ title?: string, text?: string, path?: string, kind?: string }} record
+ * @param {string[]} terms
+ */
+export function relevanceScore(record, terms) {
+  const title = String(record.title ?? "");
+  const body = String(record.text ?? "");
+  const path = String(record.path ?? "");
+  const titleLower = title.toLowerCase();
+  const bodyLower = body.toLowerCase();
+  const pathLower = path.toLowerCase();
+  let score = 0;
+
+  for (const raw of terms) {
+    const term = raw.trim().toLowerCase();
+    if (!term) {
+      continue;
+    }
+    const word = new RegExp(`\\b${escapeRegExp(term)}\\b`, "i");
+    if (titleLower.includes(term)) {
+      score += 1_000;
+      if (word.test(title)) {
+        score += 2_000;
+      }
+    }
+    if (pathLower.includes(term)) {
+      score += 500;
+    }
+    if (bodyLower.includes(term)) {
+      score += 10;
+      if (word.test(body)) {
+        score += 5;
+      }
+    }
+  }
+
+  return score;
+}

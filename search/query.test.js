@@ -90,6 +90,37 @@ test("primary excludes kickstarter by default", () => {
   assert.ok(withKs.hits.some((h) => h.group === "kickstarter"));
 });
 
+test("title relevance ranks named entity before incidental mentions", () => {
+  const index = {
+    libraryVersion: "0.1.0",
+    records: [
+      {
+        id: "milam",
+        kind: "entity",
+        group: "primary",
+        path: "series/bible/ships/benjamin-r-milam/ship.md",
+        title: "*Benjamin R. Milam*",
+        text: "Not in Book 1. Do not put her beside *Terrible*. letter of marque recalled.",
+        rank: 0,
+        order: 0,
+      },
+      {
+        id: "terrible",
+        kind: "entity",
+        group: "primary",
+        path: "series/bible/ships/terrible/ship.md",
+        title: "*Terrible*",
+        text: "Jim receives the letter of marque for this schooner.",
+        rank: 0,
+        order: 0,
+      },
+    ],
+  };
+  const result = query(index, ["terrible", "marque"]);
+  assert.equal(result.hits[0].id, "terrible");
+  assert.equal(result.hits[1].id, "milam");
+});
+
 test("pagination returns twenty per page", () => {
   const records = [];
   for (let i = 0; i < 25; i++) {

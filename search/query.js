@@ -47,7 +47,7 @@ export function query(index, terms, options = {}) {
     matched.push(record);
   }
 
-  matched.sort(compareRecords);
+  matched.sort((a, b) => compareRecords(a, b, terms));
 
   const total = matched.length;
   const start = (page - 1) * pageSize;
