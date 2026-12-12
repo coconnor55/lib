@@ -7,6 +7,7 @@ const INDEXABLE_PREFIXES = [
   "series/bible/battles/",
   "series/bible/places/",
   "series/conversations/",
+  "series/references/",
   "book1/kickstarter/",
   "book2/kickstarter/",
   "book3/kickstarter/",

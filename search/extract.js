@@ -82,7 +82,12 @@ export function extractPath(checkoutDir, relPath) {
  */
 function extractMarkdownFile(relPath, content) {
   const base = path.basename(relPath, ".md");
-  if (base === "INDEX" || base === "README") {
+  if (base === "INDEX") {
+    return [];
+  }
+  const referencesReadme =
+    base === "README" && relPath.startsWith("series/references/");
+  if (base === "README" && !referencesReadme) {
     return [];
   }
   let kind = "passage";
@@ -98,6 +103,9 @@ function extractMarkdownFile(relPath, content) {
     group = "primary";
   } else if (relPath.startsWith("series/bible/places/")) {
     kind = "entity";
+    group = "primary";
+  } else if (relPath.startsWith("series/references/")) {
+    kind = "passage";
     group = "primary";
   }
   group = groupForPath(group, relPath);
@@ -212,16 +220,62 @@ function parseSpineAndToc(root, opfPath) {
   const titlesByHref = {};
   const tocPath = path.join(opfDir, "toc.xhtml");
   if (fs.existsSync(tocPath)) {
-    const toc = fs.readFileSync(tocPath, "utf8");
-    for (const m of toc.matchAll(/href="([^"]+)"[^>]*>[\s\S]*?<span[^>]*>([^<]+)</gi)) {
-      titlesByHref[m[1]] = stripTags(m[2]).trim();
-    }
+    Object.assign(titlesByHref, titlesFromTocXhtml(fs.readFileSync(tocPath, "utf8")));
   }
+  Object.assign(titlesByHref, titlesFromTocNcx(opf, opfDir, root));
   const spine = spineIds.map((id) => ({
     id,
     title: titlesByHref[hrefById[id]] ?? "",
   }));
   return { spine, hrefById, titlesByHref };
+}
+
+/**
+ * @param {string} toc
+ */
+function titlesFromTocXhtml(toc) {
+  const titlesByHref = {};
+  for (const m of toc.matchAll(/<a[^>]*\bhref="([^"#]+)"[^>]*>([\s\S]*?)<\/a>/gi)) {
+    const href = m[1].trim();
+    const text = stripTags(m[2]).replace(/\s+/g, " ").trim();
+    if (!href || !text) {
+      continue;
+    }
+    if (!titlesByHref[href] || text.length > titlesByHref[href].length) {
+      titlesByHref[href] = text;
+    }
+  }
+  return titlesByHref;
+}
+
+/**
+ * @param {string} opf
+ * @param {string} opfDir
+ * @param {string} root
+ */
+function titlesFromTocNcx(opf, opfDir, root) {
+  const titlesByHref = {};
+  const ncxHref = [...opf.matchAll(
+    /<item[^>]*\bhref="([^"]+)"[^>]*media-type="application\/x-dtbncx\+xml"/gi
+  )][0]?.[1];
+  if (!ncxHref) {
+    return titlesByHref;
+  }
+  const ncxPath = path.join(opfDir, ncxHref);
+  if (!fs.existsSync(ncxPath)) {
+    return titlesByHref;
+  }
+  const ncx = fs.readFileSync(ncxPath, "utf8");
+  for (const m of ncx.matchAll(
+    /<navLabel>\s*<text>([^<]*)<\/text>[\s\S]*?<content\s+src="([^"]+)"/gi
+  )) {
+    const text = m[1].trim();
+    const href = m[2].trim();
+    if (href && text) {
+      titlesByHref[href] = text;
+    }
+  }
+  return titlesByHref;
 }
 
 /**
@@ -280,6 +334,9 @@ export function extractCheckout(checkoutDir) {
   }
 
   walkOptional(checkoutDir, "series/conversations", (rel) => {
+    records.push(...extractPath(checkoutDir, rel));
+  });
+  walkOptional(checkoutDir, "series/references", (rel) => {
     records.push(...extractPath(checkoutDir, rel));
   });
   for (const book of ["book1", "book2", "book3"]) {
