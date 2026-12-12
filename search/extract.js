@@ -4,38 +4,76 @@ import { spawnSync } from "node:child_process";
 import { LIBRARY_VERSION } from "./version.js";
 
 const BIBLE_FOLDERS = ["people", "ships", "battles", "places"];
+
+/** Retired Book 1 title exports in manuscript root; not in the story contest. */
+const RETIRED_LOOSE_MANUSCRIPT = /^Lone Star Sails_/i;
+
 /**
+ * Newest loose `.epub` or `.docx` directly in `bookN/manuscript/` (no subfolders).
+ *
+ * @param {string} checkoutDir
+ * @param {string} book
+ * @returns {{ rel: string, mtime: number, isEpub: boolean } | null}
+ */
+function pickLooseManuscriptStory(checkoutDir, book) {
+  const dir = path.join(checkoutDir, book, "manuscript");
+  if (!fs.existsSync(dir)) {
+    return null;
+  }
+  /** @type {{ mtime: number, rel: string, isEpub: boolean }[]} */
+  const candidates = [];
+  for (const name of fs.readdirSync(dir)) {
+    const full = path.join(dir, name);
+    const st = fs.statSync(full);
+    if (st.isDirectory()) {
+      continue;
+    }
+    if (RETIRED_LOOSE_MANUSCRIPT.test(name)) {
+      continue;
+    }
+    const lower = name.toLowerCase();
+    if (lower.endsWith(".txt")) {
+      continue;
+    }
+    if (lower.endsWith(".epub") || lower.endsWith(".docx")) {
+      candidates.push({
+        mtime: st.mtimeMs,
+        rel: `${book}/manuscript/${name}`,
+        isEpub: lower.endsWith(".epub"),
+      });
+    }
+  }
+  if (candidates.length === 0) {
+    return null;
+  }
+  candidates.sort((a, b) => b.mtime - a.mtime);
+  return candidates[0];
+}
+
+/**
+ * @param {string} checkoutDir
+ * @returns {string[]}
+ */
+function listStoryEpubPaths(checkoutDir) {
+  /** @type {string[]} */
+  const paths = [];
+  for (const book of ["book1", "book2", "book3"]) {
+    const pick = pickLooseManuscriptStory(checkoutDir, book);
+    if (pick?.isEpub) {
+      paths.push(pick.rel);
+    }
+  }
+  return paths;
+}
+
+/**
+ * Book 1 story epub for index metadata (Atticus export).
+ *
  * @param {string} checkoutDir
  */
 export function findStoryEpubPath(checkoutDir) {
-  const books = ["book1", "book2", "book3"];
-  /** @type {{ mtime: number, rel: string }[]} */
-  const candidates = [];
-  for (const book of books) {
-    const dir = path.join(checkoutDir, book, "manuscript");
-    if (!fs.existsSync(dir)) {
-      continue;
-    }
-    for (const name of fs.readdirSync(dir)) {
-      const full = path.join(dir, name);
-      const st = fs.statSync(full);
-      if (st.isDirectory()) {
-        continue;
-      }
-      const lower = name.toLowerCase();
-      if (lower.endsWith(".txt")) {
-        continue;
-      }
-      if (lower.endsWith(".epub") || lower.endsWith(".docx")) {
-        candidates.push({
-          mtime: st.mtimeMs,
-          rel: `${book}/manuscript/${name}`,
-        });
-      }
-    }
-  }
-  candidates.sort((a, b) => b.mtime - a.mtime);
-  return candidates[0]?.rel ?? null;
+  const pick = pickLooseManuscriptStory(checkoutDir, "book1");
+  return pick?.isEpub ? pick.rel : null;
 }
 
 /**
@@ -312,12 +350,19 @@ function stripTags(html) {
 export function extractCheckout(checkoutDir) {
   /** @type {object[]} */
   const records = [];
-  const storyRel = findStoryEpubPath(checkoutDir);
+  const storyPaths = listStoryEpubPaths(checkoutDir);
   let storyFile = null;
-  if (storyRel) {
+  for (const storyRel of storyPaths) {
     const full = path.join(checkoutDir, storyRel);
-    storyFile = { path: storyRel, mtime: fs.statSync(full).mtimeMs };
+    const entry = { path: storyRel, mtime: fs.statSync(full).mtimeMs };
+    if (!storyFile && storyRel.startsWith("book1/")) {
+      storyFile = entry;
+    }
     records.push(...extractPath(checkoutDir, storyRel));
+  }
+  if (!storyFile && storyPaths[0]) {
+    const full = path.join(checkoutDir, storyPaths[0]);
+    storyFile = { path: storyPaths[0], mtime: fs.statSync(full).mtimeMs };
   }
 
   for (const folder of BIBLE_FOLDERS) {

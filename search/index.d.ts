@@ -19,6 +19,7 @@ export type SearchIndex = {
   libraryVersion: string;
   builtAt: string;
   builtBy: string;
+  repoHead?: string;
   storyFile?: { path: string; mtime: number } | null;
   records: SearchRecord[];
 };
