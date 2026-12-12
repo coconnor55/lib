@@ -3,6 +3,7 @@ import {
   recordMatchOpts,
   recordSearchText,
   relevanceScore,
+  significantTerms,
 } from "./match.js";
 
 /** @typedef {'entity'|'endnote'|'chapter'|'passage'} SearchKind */
@@ -25,25 +26,28 @@ function termMatchCount(record, terms) {
   return countMatchingTerms(text, terms, recordMatchOpts(record));
 }
 
+function activeMatchTerms(terms) {
+  return significantTerms(terms);
+}
+
 export function compareRecords(a, b, terms = []) {
-  if (terms.length > 0) {
-    const ca = termMatchCount(a, terms);
-    const cb = termMatchCount(b, terms);
+  const active = activeMatchTerms(terms);
+  if (active.length > 0) {
+    const ca = termMatchCount(a, active);
+    const cb = termMatchCount(b, active);
     if (ca !== cb) {
       return cb - ca;
+    }
+    const sa = relevanceScore(a, active);
+    const sb = relevanceScore(b, active);
+    if (sa !== sb) {
+      return sb - sa;
     }
   }
   const ka = KIND_ORDER[a.kind] ?? 9;
   const kb = KIND_ORDER[b.kind] ?? 9;
   if (ka !== kb) {
     return ka - kb;
-  }
-  if (terms.length > 0) {
-    const sa = relevanceScore(a, terms);
-    const sb = relevanceScore(b, terms);
-    if (sa !== sb) {
-      return sb - sa;
-    }
   }
   const ra = a.rank ?? Number.MAX_SAFE_INTEGER;
   const rb = b.rank ?? Number.MAX_SAFE_INTEGER;

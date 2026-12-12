@@ -2,6 +2,7 @@ import {
   countMatchingTerms,
   recordMatchOpts,
   recordSearchText,
+  significantTerms,
 } from "./match.js";
 import { compareRecords } from "./sort.js";
 
@@ -27,7 +28,7 @@ export function query(index, terms, options = {}) {
     ...options.include,
   };
 
-  const termList = terms.map((x) => x.trim()).filter(Boolean);
+  const termList = significantTerms(terms.map((x) => x.trim()).filter(Boolean));
   if (termList.length === 0) {
     return {
       libraryVersion: index?.libraryVersion ?? "0.0.0",

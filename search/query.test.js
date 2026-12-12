@@ -174,6 +174,36 @@ test("partial term match includes records and ranks by match count", () => {
   assert.deepEqual(new Set(ids), new Set(["all4", "two", "one"]));
 });
 
+test("stop words and word boundaries do not boost incidental entity hits", () => {
+  const index = {
+    libraryVersion: "0.1.0",
+    records: [
+      {
+        id: "weather-sheet",
+        kind: "passage",
+        group: "primary",
+        path: "series/references/weather/README.md",
+        title: "Gulf weather sheet, 15 Oct 1835–31 Oct 1836",
+        text: "Constructed series for the novel. Gulf weather compilation.",
+        rank: 0,
+        order: 0,
+      },
+      {
+        id: "victoria",
+        kind: "entity",
+        group: "primary",
+        path: "series/bible/ships/victoria/ship.md",
+        title: "*Victoria* (Gulf brig, 1824)",
+        text: "maybe 200 tons, weathered. Do not cite as the page for Gulf.",
+        rank: 0,
+        order: 0,
+      },
+    ],
+  };
+  const result = query(index, ["weather", "patterns", "for", "the", "gulf"]);
+  assert.equal(result.hits[0].id, "weather-sheet");
+});
+
 test("pagination returns twenty per page", () => {
   const records = [];
   for (let i = 0; i < 25; i++) {

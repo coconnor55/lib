@@ -5,11 +5,79 @@
 const JIM_ALIASES = /\b(jim|james)\b/i;
 const WALKER_ALIAS = /\b(?:mr\.?\s*)?walker\b|\bjames\s+walker\b|\bjim\s+walker\b/i;
 
+/** Dropped from match-count and matching when other terms exist. */
+const STOP_WORDS = new Set([
+  "a",
+  "an",
+  "the",
+  "and",
+  "or",
+  "but",
+  "in",
+  "on",
+  "at",
+  "to",
+  "for",
+  "of",
+  "by",
+  "with",
+  "from",
+  "as",
+  "is",
+  "was",
+  "are",
+  "be",
+  "been",
+  "being",
+  "have",
+  "has",
+  "had",
+  "do",
+  "does",
+  "did",
+  "not",
+  "no",
+  "so",
+  "if",
+  "than",
+  "that",
+  "this",
+  "these",
+  "those",
+  "it",
+  "its",
+  "into",
+  "over",
+]);
+
 /**
  * @param {string} text
  * @param {string} term
  * @param {{ story?: boolean, endnote?: boolean }} [opts]
  */
+/**
+ * @param {string[]} terms
+ * @returns {string[]}
+ */
+export function significantTerms(terms) {
+  const list = terms.map((x) => x.trim().toLowerCase()).filter(Boolean);
+  const filtered = list.filter((t) => !STOP_WORDS.has(t));
+  return filtered.length > 0 ? filtered : list;
+}
+
+/**
+ * @param {string} text
+ * @param {string} term
+ */
+function termMatchesAsWord(text, term) {
+  const t = term.trim().toLowerCase();
+  if (!t) {
+    return false;
+  }
+  const word = new RegExp(`\\b${escapeRegExp(t)}\\b`, "i");
+  return word.test(text);
+}
+
 export function termMatches(text, term, opts = {}) {
   const storyPassage = opts.story === true;
   const endnote = opts.endnote === true;
@@ -17,12 +85,15 @@ export function termMatches(text, term, opts = {}) {
   if (!t) {
     return true;
   }
-  const hay = text.toLowerCase();
-  if (hay.includes(t)) {
+  if (termMatchesAsWord(text, t)) {
     return true;
   }
   if (!storyPassage) {
     return false;
+  }
+  const hay = text.toLowerCase();
+  if (hay.includes(t)) {
+    return true;
   }
   if (t === "jim" || t === "james") {
     return JIM_ALIASES.test(text);
@@ -129,20 +200,18 @@ export function relevanceScore(record, terms) {
       continue;
     }
     const word = new RegExp(`\\b${escapeRegExp(term)}\\b`, "i");
-    if (titleLower.includes(term)) {
-      score += 1_000;
-      if (word.test(title)) {
-        score += 2_000;
-      }
-    }
-    if (pathLower.includes(term)) {
+    if (word.test(title)) {
+      score += 3_000;
+    } else if (titleLower.includes(term) && term.length >= 5) {
       score += 500;
     }
-    if (bodyLower.includes(term)) {
-      score += 10;
-      if (word.test(body)) {
-        score += 5;
-      }
+    if (word.test(path)) {
+      score += 500;
+    }
+    if (word.test(body)) {
+      score += 15;
+    } else if (bodyLower.includes(term) && term.length >= 5) {
+      score += 3;
     }
   }
 

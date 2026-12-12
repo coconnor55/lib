@@ -16,15 +16,14 @@ test("texasnavy integration: Jim Walker marque ordering", { skip: !HAS_CORPUS },
   const index = extractCheckout(TEXASNAVY);
   assert.ok(index.storyFile?.path.includes("EID3hjpPrC.epub"));
   const result = query(index, ["Jim", "Walker", "marque"], { pageSize: 30 });
-  const kinds = result.hits.map((h) => h.kind);
-  const firstEntity = kinds.indexOf("entity");
-  const firstEndnote = kinds.indexOf("endnote");
-  const firstPassage = kinds.indexOf("passage");
-  assert.ok(firstEntity >= 0);
-  assert.ok(firstEndnote >= 0);
-  assert.ok(firstPassage >= 0);
-  assert.ok(firstEntity < firstEndnote);
-  assert.ok(firstEndnote < firstPassage);
+  const jimEntity = result.hits.find(
+    (h) => h.kind === "entity" && /walker-jim/i.test(h.path ?? "")
+  );
+  assert.ok(jimEntity, "Jim Walker entity in results");
+  assert.ok(
+    result.hits.indexOf(jimEntity) < 5,
+    "Jim Walker entity ranks in the top five"
+  );
   const parchment = result.hits.find(
     (h) =>
       h.kind === "passage" &&
