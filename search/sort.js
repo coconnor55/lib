@@ -1,4 +1,9 @@
-import { relevanceScore } from "./match.js";
+import {
+  countMatchingTerms,
+  recordMatchOpts,
+  recordSearchText,
+  relevanceScore,
+} from "./match.js";
 
 /** @typedef {'entity'|'endnote'|'chapter'|'passage'} SearchKind */
 
@@ -15,7 +20,19 @@ export const KIND_ORDER = {
  * @param {{ kind: SearchKind, order?: number, rank?: number, title?: string, text?: string, path?: string }} b
  * @param {string[]} [terms]
  */
+function termMatchCount(record, terms) {
+  const text = recordSearchText(record);
+  return countMatchingTerms(text, terms, recordMatchOpts(record));
+}
+
 export function compareRecords(a, b, terms = []) {
+  if (terms.length > 0) {
+    const ca = termMatchCount(a, terms);
+    const cb = termMatchCount(b, terms);
+    if (ca !== cb) {
+      return cb - ca;
+    }
+  }
   const ka = KIND_ORDER[a.kind] ?? 9;
   const kb = KIND_ORDER[b.kind] ?? 9;
   if (ka !== kb) {

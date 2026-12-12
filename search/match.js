@@ -53,6 +53,43 @@ export function allTermsMatch(text, terms, opts = {}) {
 }
 
 /**
+ * @param {string} text
+ * @param {string[]} terms
+ * @param {{ story?: boolean, endnote?: boolean }} [opts]
+ */
+export function countMatchingTerms(text, terms, opts = {}) {
+  const list = terms.map((x) => x.trim()).filter(Boolean);
+  let count = 0;
+  for (const term of list) {
+    if (termMatches(text, term, opts)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/**
+ * @param {{ title?: string, text?: string, kind?: string }} record
+ */
+export function recordSearchText(record) {
+  return [record.title, record.text].filter(Boolean).join("\n");
+}
+
+/**
+ * @param {{ kind?: string }} record
+ */
+export function recordMatchOpts(record) {
+  const story =
+    record.kind === "passage" ||
+    record.kind === "endnote" ||
+    record.kind === "chapter";
+  return {
+    story,
+    endnote: record.kind === "endnote",
+  };
+}
+
+/**
  * @param {string} query
  * @returns {string[]}
  */

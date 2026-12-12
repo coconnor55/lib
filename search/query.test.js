@@ -121,6 +121,59 @@ test("title relevance ranks named entity before incidental mentions", () => {
   assert.equal(result.hits[1].id, "milam");
 });
 
+test("partial term match includes records and ranks by match count", () => {
+  const index = {
+    libraryVersion: "0.1.0",
+    records: [
+      {
+        id: "all4",
+        kind: "entity",
+        group: "primary",
+        path: "series/ships/congreso.md",
+        title: "Congreso",
+        text: "congreso mexicano harbor chain",
+        rank: 0,
+        order: 0,
+      },
+      {
+        id: "two",
+        kind: "entity",
+        group: "primary",
+        path: "series/ships/other.md",
+        title: "Other",
+        text: "congreso mexicano",
+        rank: 0,
+        order: 0,
+      },
+      {
+        id: "one",
+        kind: "entity",
+        group: "primary",
+        path: "series/ships/chain.md",
+        title: "Chain",
+        text: "harbor chain detail",
+        rank: 0,
+        order: 0,
+      },
+      {
+        id: "none",
+        kind: "entity",
+        group: "primary",
+        path: "series/ships/none.md",
+        title: "Unrelated",
+        text: "no query tokens here",
+        rank: 0,
+        order: 0,
+      },
+    ],
+  };
+  const result = query(index, ["congreso", "mexicano", "harbor", "chain"]);
+  assert.equal(result.total, 3);
+  const ids = result.hits.map((h) => h.id);
+  assert.equal(ids[0], "all4");
+  assert.deepEqual(new Set(ids), new Set(["all4", "two", "one"]));
+});
+
 test("pagination returns twenty per page", () => {
   const records = [];
   for (let i = 0; i < 25; i++) {

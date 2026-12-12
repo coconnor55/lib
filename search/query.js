@@ -1,4 +1,8 @@
-import { allTermsMatch } from "./match.js";
+import {
+  countMatchingTerms,
+  recordMatchOpts,
+  recordSearchText,
+} from "./match.js";
 import { compareRecords } from "./sort.js";
 
 const DEFAULT_PAGE_SIZE = 20;
@@ -23,6 +27,20 @@ export function query(index, terms, options = {}) {
     ...options.include,
   };
 
+  const termList = terms.map((x) => x.trim()).filter(Boolean);
+  if (termList.length === 0) {
+    return {
+      libraryVersion: index?.libraryVersion ?? "0.0.0",
+      elapsedSeconds: 0,
+      terms,
+      page,
+      pageSize,
+      total: 0,
+      hasMore: false,
+      hits: [],
+    };
+  }
+
   const records = index?.records ?? [];
   const matched = [];
 
@@ -31,17 +49,13 @@ export function query(index, terms, options = {}) {
     if (!include[group]) {
       continue;
     }
-    const story =
-      record.kind === "passage" ||
-      record.kind === "endnote" ||
-      record.kind === "chapter";
-    const text = [record.title, record.text].filter(Boolean).join("\n");
-    if (
-      !allTermsMatch(text, terms, {
-        story,
-        endnote: record.kind === "endnote",
-      })
-    ) {
+    const text = recordSearchText(record);
+    const matchCount = countMatchingTerms(
+      text,
+      termList,
+      recordMatchOpts(record)
+    );
+    if (matchCount === 0) {
       continue;
     }
     matched.push(record);
